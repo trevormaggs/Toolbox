@@ -250,7 +250,6 @@ public final class SmartDateParser
 
         // Localised MEDIUM date and SHORT time styles are suitable for metadata display.
         // For example: "23 Apr 2026, 8:00 pm" (en_AU) or "23 avr. 2026, 20:00" (fr_FR).
-
         DateTimeFormatter formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(targetLocale);
 
         return dateTime.format(formatter);
