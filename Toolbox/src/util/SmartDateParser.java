@@ -1,12 +1,17 @@
 package util;
 
 import java.time.LocalDateTime;
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.time.format.FormatStyle;
+import java.time.format.ResolverStyle;
+import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -125,7 +130,7 @@ public final class SmartDateParser
      *        the date string to convert
      * @return a {@link Date} object representing the parsed timestamp
      * 
-     * @throws IllegalArgumentException
+     * @throws DateTimeParseException
      *         if the input is null or does not match any known date format
      */
     public static Date convertToDate(String input)
@@ -142,7 +147,7 @@ public final class SmartDateParser
      *        the raw date string to parse
      * @return the parsed local date and time, or {@code null} if the input is null or blank
      *
-     * @throws IllegalArgumentException
+     * @throws DateTimeParseException
      *         if the input does not match any supported date format
      */
     public static LocalDateTime convertToLocalDateTime(String input)
@@ -167,7 +172,7 @@ public final class SmartDateParser
      * @return a valid {@code ZonedDateTime} representing the input or null if the input is not
      *         defined correctly
      * 
-     * @throws IllegalArgumentException
+     * @throws DateTimeParseException
      *         if the input does not match any known format
      */
     public static ZonedDateTime convertToZonedDateTime(String input)
@@ -178,6 +183,7 @@ public final class SmartDateParser
         }
 
         String normalised = input.trim();
+        DateTimeException firstError = null;
 
         for (DatePattern map : MAP_PATTERN)
         {
@@ -198,14 +204,20 @@ public final class SmartDateParser
                     }
                 }
 
-                catch (Exception exc)
+                catch (DateTimeException exc)
                 {
-                    // Fall through to next pattern
+                    if (firstError == null)
+                    {
+                        firstError = exc;
+                    }
                 }
             }
         }
 
-        throw new IllegalArgumentException("Unsupported ZonedDateTime format [" + input + "]");
+        String cause = ((firstError != null && firstError.getCause() != null) ? "Invalid date/time value" : "Unsupported date format");
+        int errorIndex = (firstError instanceof DateTimeParseException ? ((DateTimeParseException) firstError).getErrorIndex() : 0);
+
+        throw new DateTimeParseException(cause + " [" + input + "]", normalised, errorIndex, firstError);
     }
 
     /**
@@ -278,6 +290,21 @@ public final class SmartDateParser
             return LocalDateTime.parse(normalised, DateTimeFormatter.ISO_LOCAL_DATE_TIME).atZone(ZoneId.systemDefault());
         }
     }
+    
+    private static final DateTimeFormatter ISO_FLEXIBLE = new DateTimeFormatterBuilder()
+            .append(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            .optionalStart().appendOffset("+HH:MM:ss", "Z").optionalEnd()
+            .optionalStart().appendOffset("+HHmm", "Z").optionalEnd()
+            .toFormatter(Locale.ENGLISH)
+            .withResolverStyle(ResolverStyle.STRICT)
+            .withChronology(IsoChronology.INSTANCE);
+    
+    private static ZonedDateTime parseZonedISO_8601_Test(String input)
+    {
+        TemporalAccessor parsed = ISO_FLEXIBLE.parseBest(input, ZonedDateTime::from, LocalDateTime::from);
+
+        return (parsed instanceof ZonedDateTime) ? (ZonedDateTime) parsed : ((LocalDateTime) parsed).atZone(ZoneId.systemDefault());
+    }
 
     /**
      * Internal helper to parse strings into {@link LocalDateTime} by testing suffixes.
@@ -313,6 +340,11 @@ public final class SmartDateParser
 
             catch (DateTimeParseException exc)
             {
+                if (exc.getCause() != null)
+                {
+                    throw exc;
+                }
+
                 /* Fallback through to next time pattern and try again */
             }
         }
