@@ -1,17 +1,13 @@
 package util;
 
-import java.time.LocalDateTime;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.time.format.FormatStyle;
-import java.time.format.ResolverStyle;
-import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -23,13 +19,13 @@ import java.util.Map;
  * /**
  * A flexible utility for converting date strings of varying formats into {@link Date},
  * {@link LocalDateTime}, and {@link ZonedDateTime} objects.
- * 
+ *
  * <p>
  * <b>Regional Support and Ambiguity: </b>This parser is optimised for <b>Australian/British
  * (DD/MM/YYYY)</b> date formats. In cases of numerical ambiguity, for example: {@code 01/02/2026},
  * the parser prioritises the Day-Month-Year interpretation (1st February).
  * </p>
- * 
+ *
  * <table border="1">
  * <caption><b>Supported Date Formats - Date Parsing Standards</b></caption>
  * <tr>
@@ -53,7 +49,7 @@ import java.util.Map;
  * <td>Supports textual month patterns (e.g., {@code Jan 19, 2026}).</td>
  * </tr>
  * </table>
- * 
+ *
  * @author Trevor Maggs
  * @version 1.2
  * @since 19 January 2026
@@ -66,7 +62,7 @@ public final class SmartDateParser
 
     static
     {
-        Map<String, String> regexMap = new LinkedHashMap<String, String>();
+        Map<String, String> regexMap = new LinkedHashMap<>();
 
         // For Australian Date formats
         regexMap.put("y[sep]M[sep]d", "\\d{4}[sep]\\d{1,2}[sep]\\d{1,2}"); // EXIF Standard
@@ -119,17 +115,17 @@ public final class SmartDateParser
 
     /**
      * Obtains a {@link Date} object after parsing the specified date input.
-     * 
+     *
      * <p>
      * This method is provided for backward compatibility with legacy APIs that require
      * {@link java.util.Date}. For modern logic, {@link #convertToZonedDateTime(String)} is
      * preferred.
      * </p>
-     * 
+     *
      * @param input
      *        the date string to convert
      * @return a {@link Date} object representing the parsed timestamp
-     * 
+     *
      * @throws DateTimeParseException
      *         if the input is null or does not match any known date format
      */
@@ -160,18 +156,18 @@ public final class SmartDateParser
     /**
      * Attempts to parse a raw date string into a {@link ZonedDateTime} object by matching it
      * against a collection of supported date and time patterns.
-     * 
+     *
      * <p>
      * This method prioritises ISO-8601 full date-time formats before falling back to common
      * regional patterns (e.g., Australian DD/MM/YYYY). If a pattern matches but lacks timezone
      * data, the system's default {@link ZoneId} is applied.
      * </p>
-     * 
+     *
      * @param input
      *        the raw date string to be parsed, such as "23/04/2026" or "2026-04-23T20:00:00Z"
      * @return a valid {@code ZonedDateTime} representing the input or null if the input is not
      *         defined correctly
-     * 
+     *
      * @throws DateTimeParseException
      *         if the input does not match any known format
      */
@@ -270,7 +266,7 @@ public final class SmartDateParser
     /**
      * Parses ISO-8601 strings with a preference for preserving existing offsets using
      * {@link DateTimeFormatter#ISO_OFFSET_DATE_TIME}.
-     * 
+     *
      * @param input
      *        the ISO-8601 string
      * @return a {@link ZonedDateTime} object; if no offset is present, the result is normalised to
@@ -290,25 +286,10 @@ public final class SmartDateParser
             return LocalDateTime.parse(normalised, DateTimeFormatter.ISO_LOCAL_DATE_TIME).atZone(ZoneId.systemDefault());
         }
     }
-    
-    private static final DateTimeFormatter ISO_FLEXIBLE = new DateTimeFormatterBuilder()
-            .append(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-            .optionalStart().appendOffset("+HH:MM:ss", "Z").optionalEnd()
-            .optionalStart().appendOffset("+HHmm", "Z").optionalEnd()
-            .toFormatter(Locale.ENGLISH)
-            .withResolverStyle(ResolverStyle.STRICT)
-            .withChronology(IsoChronology.INSTANCE);
-    
-    private static ZonedDateTime parseZonedISO_8601_Test(String input)
-    {
-        TemporalAccessor parsed = ISO_FLEXIBLE.parseBest(input, ZonedDateTime::from, LocalDateTime::from);
-
-        return (parsed instanceof ZonedDateTime) ? (ZonedDateTime) parsed : ((LocalDateTime) parsed).atZone(ZoneId.systemDefault());
-    }
 
     /**
      * Internal helper to parse strings into {@link LocalDateTime} by testing suffixes.
-     * 
+     *
      * @param input
      *        normalised date string
      * @param pattern
@@ -340,12 +321,23 @@ public final class SmartDateParser
 
             catch (DateTimeParseException exc)
             {
+                /*
+                 * A cause is wrapped in this exception when the input matches the pattern's shape
+                 * but
+                 * contains an impossible value, for example '0000:00:00 00:00:00' or '2026:13:01'
+                 * (there is no month 13). The remaining time suffixes cannot fix an invalid value,
+                 * so propagate it and let the caller report it.
+                 */
                 if (exc.getCause() != null)
                 {
                     throw exc;
                 }
 
-                /* Fallback through to next time pattern and try again */
+                /*
+                 * This fallback is expected. As the input does not fit this suffix's shape, try the
+                 * next one. For example, a date-only input is checked against " HH:mm:ss"
+                 * unsuccessfully. There is no cause wrapped.
+                 */
             }
         }
 
