@@ -323,10 +323,9 @@ public final class SmartDateParser
             {
                 /*
                  * A cause is wrapped in this exception when the input matches the pattern's shape
-                 * but
-                 * contains an impossible value, for example '0000:00:00 00:00:00' or '2026:13:01'
-                 * (there is no month 13). The remaining time suffixes cannot fix an invalid value,
-                 * so propagate it and let the caller report it.
+                 * but contains an impossible value, for example '0000:00:00 00:00:00' or
+                 * '2026:13:01' (there is no month 13). The remaining time suffixes cannot fix an
+                 * invalid value, so propagate it and let the caller report it.
                  */
                 if (exc.getCause() != null)
                 {
